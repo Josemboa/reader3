@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Library</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f4f4f9; margin: 0; padding: 40px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        h1 { color: #333; border-bottom: 2px solid #ddd; padding-bottom: 10px; margin-bottom: 30px; }
+
+        /* Upload Section */
+        .upload-section { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        .upload-area { border: 2px dashed #3498db; border-radius: 8px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.3s; }
+        .upload-area:hover, .upload-area.drag-over { background: #e8f4fd; border-color: #2980b9; }
+        .upload-area input[type="file"] { display: none; }
+        .upload-icon { font-size: 3em; color: #3498db; margin-bottom: 15px; }
+        .upload-text { font-size: 1.1em; color: #555; margin-bottom: 10px; }
+        .upload-hint { color: #999; font-size: 0.9em; }
+        .processing { display: none; margin-top: 15px; color: #2980b9; }
+        .message { margin-top: 15px; padding: 10px; border-radius: 4px; display: none; }
+        .message.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .message.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+        /* Book Grid */
+        .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; }
+        .book-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); transition: transform 0.2s; }
+        .book-card:hover { transform: translateY(-5px); box-shadow: 0 4px 10px rgba(0,0,0,0.15); }
+        .book-title { font-size: 1.2em; font-weight: bold; color: #2c3e50; margin-bottom: 10px; }
+        .book-meta { color: #666; font-size: 0.9em; margin-bottom: 15px; }
+        .btn { display: inline-block; background: #3498db; color: white; text-decoration: none; padding: 8px 15px; border-radius: 4px; font-size: 0.9em; cursor: pointer; border: none; }
+        .btn:hover { background: #2980b9; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Library</h1>
+
+        <!-- Upload Section -->
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📚</div>
+                <div class="upload-text">Drag and drop your EPUB file here</div>
+                <div class="upload-hint">or click to browse (max 50MB)</div>
+                <input type="file" id="fileInput" accept=".epub">
+            </div>
+            <div class="processing" id="processing">
+                <strong>Processing...</strong> This may take a minute for large books.
+            </div>
+            <div class="message" id="message"></div>
+        </div>
+
+        {% if not books %}
+            <p style="text-align: center; color: #999;">No books in your library yet. Upload an EPUB to get started!</p>
+        {% else %}
+            <div class="book-grid">
+                {% for book in books %}
+                <div class="book-card">
+                    <div class="book-title">{{ book.title }}</div>
+                    <div class="book-meta">
+                        {{ book.author }}<br>
+                        {{ book.chapters }} sections
+                    </div>
+                    <a href="/read/{{ book.id }}/0" class="btn">Read Book</a>
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const processing = document.getElementById('processing');
+        const message = document.getElementById('message');
+
+        // Click to upload
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('drag-over');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('drag-over');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('drag-over');
+            const file = e.dataTransfer.files[0];
+            if (file) uploadFile(file);
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) uploadFile(file);
+        });
+
+        async function uploadFile(file) {
+            if (!file.name.endsWith('.epub')) {
+                showMessage('error', 'Please select an EPUB file');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            processing.style.display = 'block';
+            message.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                processing.style.display = 'none';
+
+                if (response.ok && data.success) {
+                    showMessage('success', data.message);
+                    // Reload page after 2 seconds to show new book
+                    setTimeout(() => location.reload(), 2000);
+                } else {
+                    showMessage('error', data.detail || 'Upload failed');
+                }
+            } catch (error) {
+                processing.style.display = 'none';
+                showMessage('error', 'Network error: ' + error.message);
+            }
+
+            fileInput.value = ''; // Reset input
+        }
+
+        function showMessage(type, text) {
+            message.className = 'message ' + type;
+            message.textContent = text;
+            message.style.display = 'block';
+        }
+    </script>
+</body>
+</html>

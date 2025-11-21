@@ -1,0 +1,22 @@
+# Environment variables (IMPORTANT: contains API keys!)
+.env
+
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+venv/
+
+# Custom
+*_data/
+*.epub
+*.pkl
+
+# UV package manager
+uv.lock

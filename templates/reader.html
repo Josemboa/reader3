@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ book.metadata.title }}</title>
+    <style>
+        /* Layout */
+        body { margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; font-family: "Georgia", serif; background: #fff; }
+
+        /* Top Controls Bar */
+        #controls-bar { background: #2c3e50; color: white; padding: 10px 20px; display: flex; align-items: center; gap: 15px; flex-shrink: 0; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        #controls-bar a { color: #3498db; text-decoration: none; font-size: 0.9em; }
+        #controls-bar a:hover { text-decoration: underline; }
+        .tts-controls { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+        .tts-btn { background: #3498db; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 0.85em; }
+        .tts-btn:hover { background: #2980b9; }
+        .tts-btn:disabled { background: #7f8c8d; cursor: not-allowed; }
+        select { padding: 5px; border-radius: 4px; border: 1px solid #7f8c8d; }
+
+        /* Main Content Area */
+        #main-container { display: flex; flex: 1; overflow: hidden; }
+
+        /* Sidebar */
+        #sidebar { width: 300px; background: #f8f9fa; border-right: 1px solid #e9ecef; overflow-y: auto; padding: 20px; flex-shrink: 0; }
+        .nav-header { font-family: -apple-system, sans-serif; font-weight: bold; color: #495057; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #dee2e6; }
+
+        /* TOC Tree */
+        ul.toc-list { list-style: none; padding-left: 0; margin: 0; }
+        ul.toc-list ul { padding-left: 20px; }
+        li.toc-item { margin-bottom: 8px; }
+        a.toc-link { text-decoration: none; color: #495057; font-size: 0.95em; display: block; padding: 4px 0; line-height: 1.4; }
+        a.toc-link:hover { color: #000; text-decoration: underline; }
+        a.toc-link.active { color: #d63384; font-weight: bold; }
+
+        /* Main Content */
+        #main { flex-grow: 1; overflow-y: auto; position: relative; scroll-behavior: smooth; }
+        .content-container { max-width: 700px; margin: 0 auto; padding: 60px 40px; line-height: 1.8; font-size: 1.15em; color: #212529; }
+
+        /* Content Styling */
+        .book-content img { max-width: 100%; height: auto; display: block; margin: 20px auto; }
+        .book-content h1, .book-content h2, .book-content h3 { font-family: -apple-system, sans-serif; margin-top: 1.5em; color: #333; }
+        .book-content p { margin-bottom: 1.5em; text-align: justify; }
+
+        /* Navigation Footer */
+        .chapter-nav { display: flex; justify-content: space-between; margin-top: 60px; padding-top: 20px; border-top: 1px solid #eee; font-family: -apple-system, sans-serif; }
+        .nav-btn { text-decoration: none; color: #3498db; font-weight: bold; padding: 10px 20px; border: 1px solid #3498db; border-radius: 4px; transition: all 0.2s; }
+        .nav-btn:hover { background: #3498db; color: white; }
+        .nav-btn.disabled { opacity: 0.5; pointer-events: none; border-color: #ccc; color: #ccc; }
+
+        /* Chat Panel */
+        #chat-panel { width: 400px; background: #f8f9fa; border-left: 1px solid #e9ecef; display: flex; flex-direction: column; flex-shrink: 0; }
+        #chat-header { background: #2c3e50; color: white; padding: 15px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        #chat-toggle { background: none; border: none; color: white; cursor: pointer; font-size: 1.2em; }
+        #chat-actions { padding: 15px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid #dee2e6; }
+        .action-btn { flex: 1; min-width: 80px; background: #3498db; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 0.85em; }
+        .action-btn:hover { background: #2980b9; }
+        #chat-messages { flex: 1; overflow-y: auto; padding: 15px; }
+        .message { margin-bottom: 15px; padding: 10px; border-radius: 8px; line-height: 1.5; font-size: 0.9em; }
+        .message.user { background: #e3f2fd; text-align: right; margin-left: 40px; }
+        .message.model { background: #fff; border: 1px solid #dee2e6; margin-right: 40px; }
+        .message-time { font-size: 0.75em; color: #999; margin-top: 5px; }
+        #chat-input-area { padding: 15px; border-top: 1px solid #dee2e6; background: white; }
+        #chat-input { width: 100%; padding: 10px; border: 1px solid #dee2e6; border-radius: 4px; resize: vertical; font-family: inherit; }
+        #chat-send { width: 100%; margin-top: 10px; background: #27ae60; color: white; border: none; padding: 10px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        #chat-send:hover { background: #229954; }
+        #chat-send:disabled { background: #95a5a6; cursor: not-allowed; }
+
+        /* Chat Panel Hidden State */
+        #chat-panel.hidden { display: none; }
+
+        /* Loading indicator */
+        .loading { text-align: center; color: #999; font-style: italic; }
+
+        /* Highlight for TTS */
+        .tts-highlight { background-color: #ffffcc; }
+    </style>
+</head>
+<body>
+
+    <!-- Top Controls Bar -->
+    <div id="controls-bar">
+        <a href="/">← Back to Library</a>
+        <span style="font-size: 0.9em; color: #ecf0f1;">{{ book.metadata.title }}</span>
+
+        <!-- TTS Controls -->
+        <div class="tts-controls">
+            <button class="tts-btn" id="tts-play">▶ Play</button>
+            <button class="tts-btn" id="tts-pause" disabled>⏸ Pause</button>
+            <button class="tts-btn" id="tts-stop" disabled>⏹ Stop</button>
+            <select id="tts-voice">
+                <option value="">Select Voice</option>
+            </select>
+            <label style="font-size: 0.85em; color: #ecf0f1;">Speed:</label>
+            <input type="range" id="tts-rate" min="0.5" max="2" step="0.1" value="1" style="width: 80px;">
+            <span id="tts-rate-val" style="font-size: 0.85em; color: #ecf0f1;">1x</span>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div id="main-container">
+        <!-- SIDEBAR -->
+        <div id="sidebar">
+            <div class="nav-header">Table of Contents</div>
+
+            {% macro render_toc(items) %}
+                <ul class="toc-list">
+                {% for item in items %}
+                    <li class="toc-item">
+                        {% set is_active = current_chapter.href == item.file_href %}
+                        <a href="#" onclick="findAndGo('{{ item.file_href }}')"
+                           class="toc-link {% if is_active %}active{% endif %}">
+                            {{ item.title }}
+                        </a>
+
+                        {% if item.children %}
+                            {{ render_toc(item.children) }}
+                        {% endif %}
+                    </li>
+                {% endfor %}
+                </ul>
+            {% endmacro %}
+
+            {{ render_toc(book.toc) }}
+        </div>
+
+        <!-- MAIN CONTENT -->
+        <div id="main">
+            <div class="content-container">
+                <div class="book-content" id="book-content">
+                    {{ current_chapter.content | safe }}
+                </div>
+
+                <div class="chapter-nav">
+                    {% if prev_idx is not none %}
+                        <a href="/read/{{ book_id }}/{{ prev_idx }}" class="nav-btn">← Previous</a>
+                    {% else %}
+                        <span class="nav-btn disabled">← Previous</span>
+                    {% endif %}
+
+                    <span style="color: #999; padding: 10px;">
+                        Section {{ chapter_index + 1 }} of {{ book.spine|length }}
+                    </span>
+
+                    {% if next_idx is not none %}
+                        <a href="/read/{{ book_id }}/{{ next_idx }}" class="nav-btn">Next →</a>
+                    {% else %}
+                        <span class="nav-btn disabled">Next →</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- CHAT PANEL -->
+        <div id="chat-panel">
+            <div id="chat-header">
+                💬 Chat with AI
+                <button id="chat-toggle">✕</button>
+            </div>
+
+            <div id="chat-actions">
+                <button class="action-btn" onclick="quickAction('explain')">Explain</button>
+                <button class="action-btn" onclick="quickAction('summarize')">Summarize</button>
+                <button class="action-btn" onclick="quickAction('simplify')">Simplify</button>
+            </div>
+
+            <div id="chat-messages"></div>
+
+            <div id="chat-input-area">
+                <textarea id="chat-input" rows="3" placeholder="Ask a question about this chapter..."></textarea>
+                <button id="chat-send">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const bookId = "{{ book_id }}";
+        const chapterIndex = {{ chapter_index }};
+
+        // TOC Navigation
+        const spineMap = {
+            {% for ch in book.spine %}
+            "{{ ch.href }}": {{ ch.order }},
+            {% endfor %}
+        };
+
+        function findAndGo(filename) {
+            const cleanFile = filename.split('#')[0];
+            const idx = spineMap[cleanFile];
+            if (idx !== undefined) {
+                window.location.href = "/read/" + bookId + "/" + idx;
+            }
+        }
+
+        // ===== TTS (Text-to-Speech) =====
+        let ttsUtterance = null;
+        let ttsPlaying = false;
+        let ttsPosition = 0;
+
+        const ttsPlayBtn = document.getElementById('tts-play');
+        const ttsPauseBtn = document.getElementById('tts-pause');
+        const ttsStopBtn = document.getElementById('tts-stop');
+        const ttsVoiceSelect = document.getElementById('tts-voice');
+        const ttsRateSlider = document.getElementById('tts-rate');
+        const ttsRateVal = document.getElementById('tts-rate-val');
+
+        // Load available voices
+        function loadVoices() {
+            const voices = speechSynthesis.getVoices();
+            ttsVoiceSelect.innerHTML = '<option value="">Default Voice</option>';
+            voices.forEach((voice, idx) => {
+                const option = document.createElement('option');
+                option.value = idx;
+                option.textContent = `${voice.name} (${voice.lang})`;
+                ttsVoiceSelect.appendChild(option);
+            });
+        }
+
+        speechSynthesis.onvoiceschanged = loadVoices;
+        loadVoices();
+
+        // Update rate display
+        ttsRateSlider.addEventListener('input', () => {
+            ttsRateVal.textContent = ttsRateSlider.value + 'x';
+        });
+
+        // Play TTS
+        ttsPlayBtn.addEventListener('click', () => {
+            if (!ttsPlaying) {
+                const content = document.getElementById('book-content');
+                const text = content.innerText;
+
+                ttsUtterance = new SpeechSynthesisUtterance(text);
+                ttsUtterance.rate = parseFloat(ttsRateSlider.value);
+
+                const voiceIdx = ttsVoiceSelect.value;
+                if (voiceIdx) {
+                    const voices = speechSynthesis.getVoices();
+                    ttsUtterance.voice = voices[voiceIdx];
+                }
+
+                ttsUtterance.onend = () => {
+                    ttsPlaying = false;
+                    ttsPlayBtn.disabled = false;
+                    ttsPauseBtn.disabled = true;
+                    ttsStopBtn.disabled = true;
+                };
+
+                speechSynthesis.speak(ttsUtterance);
+                ttsPlaying = true;
+                ttsPlayBtn.disabled = true;
+                ttsPauseBtn.disabled = false;
+                ttsStopBtn.disabled = false;
+            }
+        });
+
+        // Pause TTS
+        ttsPauseBtn.addEventListener('click', () => {
+            if (ttsPlaying) {
+                speechSynthesis.pause();
+                ttsPauseBtn.textContent = '▶ Resume';
+                ttsPauseBtn.onclick = () => {
+                    speechSynthesis.resume();
+                    ttsPauseBtn.textContent = '⏸ Pause';
+                    ttsPauseBtn.onclick = arguments.callee.caller;
+                };
+            }
+        });
+
+        // Stop TTS
+        ttsStopBtn.addEventListener('click', () => {
+            speechSynthesis.cancel();
+            ttsPlaying = false;
+            ttsPlayBtn.disabled = false;
+            ttsPauseBtn.disabled = true;
+            ttsStopBtn.disabled = true;
+            ttsPauseBtn.textContent = '⏸ Pause';
+        });
+
+        // ===== CHAT PANEL =====
+        const chatPanel = document.getElementById('chat-panel');
+        const chatToggle = document.getElementById('chat-toggle');
+        const chatMessages = document.getElementById('chat-messages');
+        const chatInput = document.getElementById('chat-input');
+        const chatSendBtn = document.getElementById('chat-send');
+
+        // Toggle chat panel
+        chatToggle.addEventListener('click', () => {
+            chatPanel.classList.toggle('hidden');
+        });
+
+        // Load chat history on page load
+        loadChatHistory();
+
+        async function loadChatHistory() {
+            try {
+                const response = await fetch(`/api/chat/history/${bookId}/${chapterIndex}`);
+                const data = await response.json();
+
+                chatMessages.innerHTML = '';
+                if (data.history && data.history.length > 0) {
+                    data.history.forEach(msg => {
+                        appendMessage(msg.role, msg.content, msg.timestamp);
+                    });
+                } else {
+                    chatMessages.innerHTML = '<p class="loading">No chat history yet. Ask a question or use a quick action!</p>';
+                }
+            } catch (error) {
+                console.error('Error loading chat history:', error);
+            }
+        }
+
+        // Quick actions
+        async function quickAction(action) {
+            await sendMessage('', action);
+        }
+
+        // Send chat message
+        chatSendBtn.addEventListener('click', () => {
+            const message = chatInput.value.trim();
+            if (message) {
+                sendMessage(message);
+                chatInput.value = '';
+            }
+        });
+
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                chatSendBtn.click();
+            }
+        });
+
+        async function sendMessage(message, action = null) {
+            chatSendBtn.disabled = true;
+
+            // Show loading
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading';
+            loadingDiv.textContent = 'Thinking...';
+            chatMessages.appendChild(loadingDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        book_id: bookId,
+                        chapter_index: chapterIndex,
+                        message: message,
+                        action: action
+                    })
+                });
+
+                const data = await response.json();
+                loadingDiv.remove();
+
+                if (response.ok && data.success) {
+                    // Clear and reload all history
+                    chatMessages.innerHTML = '';
+                    data.history.forEach(msg => {
+                        appendMessage(msg.role, msg.content, msg.timestamp);
+                    });
+                } else {
+                    loadingDiv.textContent = 'Error: ' + (data.detail || 'Failed to send message');
+                    loadingDiv.style.color = 'red';
+                }
+            } catch (error) {
+                loadingDiv.textContent = 'Network error: ' + error.message;
+                loadingDiv.style.color = 'red';
+            }
+
+            chatSendBtn.disabled = false;
+        }
+
+        function appendMessage(role, content, timestamp) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message ' + role;
+
+            const contentDiv = document.createElement('div');
+            contentDiv.textContent = content;
+
+            const timeDiv = document.createElement('div');
+            timeDiv.className = 'message-time';
+            timeDiv.textContent = new Date(timestamp).toLocaleString();
+
+            msgDiv.appendChild(contentDiv);
+            msgDiv.appendChild(timeDiv);
+            chatMessages.appendChild(msgDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+    </script>
+</body>
+</html>

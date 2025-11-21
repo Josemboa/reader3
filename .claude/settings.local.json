@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(\"venv/Scripts/python.exe\" -m pip install -e .)",
+      "Bash(\"venv/Scripts/python.exe\" -m pip install google-generativeai python-multipart python-dotenv)",
+      "Bash(\"venv/Scripts/python.exe\":*)",
+      "Bash(git init:*)",
+      "Bash(git add:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
